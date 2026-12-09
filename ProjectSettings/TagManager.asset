@@ -15,7 +15,7 @@ TagManager:
   - Water
   - UI
   - Unit
-  - 
+  - UnitFeet
   - 
   - 
   - 
@@ -49,6 +49,9 @@ TagManager:
     locked: 0
   - name: Units
     uniqueID: 1813131757
+    locked: 0
+  - name: HealthBar
+    uniqueID: 3555906083
     locked: 0
   m_RenderingLayers:
   - Default

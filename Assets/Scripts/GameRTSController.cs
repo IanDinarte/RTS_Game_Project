@@ -32,6 +32,10 @@ public class GameRTSController : MonoBehaviour
     private bool isShiftHeld;
     private bool isCtrlHeld;
 
+    //DEBUG:
+    public Vector3 jump;
+    public bool isDisplacing;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -68,7 +72,7 @@ public class GameRTSController : MonoBehaviour
                     foreach (UnitController unit in selectedUnitList)
                     {
                         // unit.SetAttackTarget(null);
-                        unit.StopAction();
+                        unit.InterruptAction();
                     }
                 }
             }
@@ -85,6 +89,20 @@ public class GameRTSController : MonoBehaviour
                         {
                             hitController.CurrentHealth = 0;
                         }
+                    }
+                }
+            }
+
+            //DEBUG KEY
+            if (Keyboard.current.qKey.wasPressedThisFrame)
+            {
+                if (selectedUnitList.Count > 0 && !isDisplacing)
+                {
+                    // isDisplacing = true;
+                    foreach (UnitController unit in selectedUnitList)
+                    {
+                        // unit.agent.Move(jump);
+                        // DisplaceAgent(unit.agent, jump);
                     }
                 }
             }
@@ -192,7 +210,7 @@ public class GameRTSController : MonoBehaviour
 
                     foreach (UnitController unit in selectedUnitList)
                     {
-                        unit.StopAction();
+                        unit.InterruptAction();
 
                         if (targetUnit != null)
                         {
@@ -203,6 +221,7 @@ public class GameRTSController : MonoBehaviour
                         {
                             // Debug.Log("move");
                             unit.OrderMove(targetPositionList[targetPositionListIndex]);
+                            // unit.wpnav.Set
                         }
 
                         targetPositionListIndex++;
@@ -210,6 +229,33 @@ public class GameRTSController : MonoBehaviour
                 }
             }
         }
+    }
+
+    private async void DisplaceAgent(NavMeshAgent agent, Vector2 offset)
+    {
+        if (agent == null || !agent.isOnNavMesh) return;
+
+        Debug.Log("Displacing instance");
+        Vector3 startPos = agent.transform.position;
+        Vector3 targetPos = startPos + new Vector3(offset.x, offset.y);
+
+        while (agent != null && Vector3.Distance(agent.transform.position, targetPos) > 0.01f)
+        {
+            Vector3 nextPos = Vector3.MoveTowards(agent.transform.position, targetPos, agent.speed * Time.deltaTime);
+
+            Vector3 step = nextPos - agent.transform.position;
+
+            Vector3 before = agent.transform.position;
+            agent.Move(step);
+            Debug.Log($"step={step} ({step.magnitude:F4}) | dt={Time.deltaTime:F3} | " +
+                      $"antes={before} depois={agent.transform.position} nextPos={agent.nextPosition} " +
+                      $"hasPath={agent.hasPath} vel={agent.velocity}");
+
+            await Awaitable.NextFrameAsync();
+        }
+
+        isDisplacing = false;
+        Debug.Log("Displace Completed");
     }
 
     private UnitController GetFrontUnit(Collider2D[] collider2DArray, string targetTag)
