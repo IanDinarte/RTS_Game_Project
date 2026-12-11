@@ -18,6 +18,7 @@ public class UnitHitController : MonoBehaviour
     // public int MaxHealth { get => maxHealth; set => maxHealth = value; }
     // public int CurrentHealth { get => currentHealth; set => currentHealth = value; }
     private bool isDead;
+    private int corpseLayer = 8;
 
     private void Awake()
     {
@@ -96,6 +97,7 @@ public class UnitHitController : MonoBehaviour
     public async void Die()
     {
         gameObject.tag = "Dead";
+        gameObject.layer = corpseLayer;
         animator.SetBool("Dead", true);
         isDead = true;
 

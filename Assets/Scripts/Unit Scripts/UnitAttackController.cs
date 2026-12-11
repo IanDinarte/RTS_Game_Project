@@ -9,10 +9,8 @@ public class UnitAttackController : MonoBehaviour
     private Animator animator;
     private UnitController myUnitController;
 
-    [SerializeField]
-    private UnitController currentTarget;
-    [SerializeField]
-    private UnitHitController currentTargetHitController;
+    [SerializeField] private UnitController currentTarget;
+    [SerializeField] private UnitHitController currentTargetHitController;
     public UnitController CurrentTarget { get => currentTarget; set => currentTarget = value; }
     public UnitHitController CurrentTargetHitController { get => currentTargetHitController; set => currentTargetHitController = value; }
 
@@ -73,6 +71,7 @@ public class UnitAttackController : MonoBehaviour
         {
             if (isAttacking)
             {
+                myUnitController.Stop();
                 InterruptAttack();
             }
         }

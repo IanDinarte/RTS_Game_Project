@@ -256,6 +256,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnitController
   currentBehaviour: 0
   aggroRange: 3
+  enemyLayer:
+    serializedVersion: 2
+    m_Bits: 64
   isMoving: 0
   isManualMove: 0
   currentDestination: {x: 0, y: 0}

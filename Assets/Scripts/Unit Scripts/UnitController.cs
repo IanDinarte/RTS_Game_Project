@@ -32,11 +32,12 @@ public class UnitController : MonoBehaviour
     public UnitBehaviour CurrentBehaviour { get => currentBehaviour; set => currentBehaviour = value; }
 
     [SerializeField] private float aggroRange;
+    [SerializeField] private LayerMask enemyLayer;
+    [SerializeField] private ContactFilter2D enemyFilter;
     public bool isMoving;
     public bool isManualMove;
     private float repathDelay = 0.5f;
     private float nextRepathTime;
-
     public Vector2 currentDestination;
     private int obstacleToggleVersion;
     private NavMeshPath calcPath;
@@ -44,7 +45,7 @@ public class UnitController : MonoBehaviour
     [Header("Behaviour")]
     [SerializeField] private float behaviourDelay = 1f;
     [SerializeField] private float lastBehaviourRefreshTime;
-    private readonly Collider2D[] hitBuffer = new Collider2D[32];
+    private readonly Collider2D[] hitBuffer = new Collider2D[8];
 
     [SerializeField] private Vector3 stuckAnchor;
     private float stuckTimer;
@@ -63,6 +64,11 @@ public class UnitController : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
 
         calcPath = new NavMeshPath();
+
+        enemyFilter = new ContactFilter2D();
+        enemyFilter.SetLayerMask(enemyLayer);
+        // enemyFilter.SetLayerMask(LayerMask.GetMask(gameObject.CompareTag("Enemy") ? "AllyUnit" : "HostileUnit"));
+        enemyFilter.useTriggers = true;
 
         if (agent.enabled)
         {
@@ -281,26 +287,33 @@ public class UnitController : MonoBehaviour
 
     private UnitController GetEnemyInRange(UnitController ignoreUnit)
     {
-        int count = Physics2D.OverlapCircle(transform.position, aggroRange, ContactFilter2D.noFilter, hitBuffer);
-
+        int count = Physics2D.OverlapCircle(transform.position, aggroRange, enemyFilter, hitBuffer);
+        UnitController enemyController = null;
+        float distance = float.MaxValue;
         Debug.Log($"{name}: count={count}/{hitBuffer.Length}");
 
         for (int i = 0; i < count; i++)
         {
-            bool isEnemy = gameObject.CompareTag("Enemy")
-            ? hitBuffer[i].CompareTag("Ally") || hitBuffer[i].CompareTag("Player")
-            : hitBuffer[i].CompareTag("Enemy");
+            // bool isEnemy = gameObject.CompareTag("Enemy")
+            // ? hitBuffer[i].CompareTag("Ally") || hitBuffer[i].CompareTag("Player")
+            // : hitBuffer[i].CompareTag("Enemy");
 
-            if (!isEnemy) continue;
+            // if (!isEnemy) continue;
 
-            UnitController enemyController = hitBuffer[i].GetComponent<UnitController>();
-            if (enemyController == null || enemyController == ignoreUnit) continue;
+            UnitController newEnemyController = hitBuffer[i].GetComponent<UnitController>();
+            if (newEnemyController == null || newEnemyController == ignoreUnit) continue;
 
-            return enemyController;
+            float newDistance = ((Vector2)hitBuffer[i].transform.position - (Vector2)transform.position).sqrMagnitude;
+            if (newDistance < distance)
+            {
+                distance = newDistance;
+                enemyController = newEnemyController;
+            }
+
+            // return enemyController;
         }
-
-        // Debug.Log("nada");
-        return null;
+        Debug.Log(enemyController);
+        return enemyController;
     }
 
     public async Awaitable ToggleObstacle(bool toggle)

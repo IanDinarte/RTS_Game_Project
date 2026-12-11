@@ -8,9 +8,11 @@ using UnityEngine.InputSystem;
 
 
 /**
- * Manter formação quando andam em formação pra evitar empurra empurra
- * Behaviour agrar no mais proximo
+ * Manter formação quando andarem em formação
  * 
+ * depois de ter as mecanicas basicas:
+ * -hud
+ * -recursos
 */
 public class GameRTSController : MonoBehaviour
 {
