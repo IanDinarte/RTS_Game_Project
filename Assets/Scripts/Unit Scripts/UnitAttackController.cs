@@ -2,49 +2,33 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /**
- * bug: da pra matar outro inimigo por bluetooth mudando de alvo no meio da animação de ataque.
 */
-[RequireComponent(typeof(NavMeshAgent))]
 public class UnitAttackController : MonoBehaviour
 {
-    private NavMeshAgent agent;
+    // private NavMeshAgent agent;
     private Animator animator;
     private UnitController myUnitController;
 
     [SerializeField]
     private UnitController currentTarget;
-
     [SerializeField]
     private UnitHitController currentTargetHitController;
+    public UnitController CurrentTarget { get => currentTarget; set => currentTarget = value; }
+    public UnitHitController CurrentTargetHitController { get => currentTargetHitController; set => currentTargetHitController = value; }
 
-    public UnitController CurrentTarget
-    {
-        get => currentTarget;
-        set => currentTarget = value;
-    }
-    public UnitHitController CurrentTargetHitController
-    {
-        get => currentTargetHitController;
-        set => currentTargetHitController = value;
-    }
-
-    [SerializeField]
-    public int attackDamage;
-
-    [SerializeField]
-    public float attackRange;
+    [SerializeField] public int attackDamage;
+    [SerializeField] private float attackRange;
     public bool inAttackRange;
-
-    [SerializeField]
-    public float attackCooldown;
+    [SerializeField] public float attackCooldown;
     private float lastAttackTime;
     private bool isAttacking;
+    public float AttackRange { get => attackRange; set => attackRange = value; }
 
     void Awake()
     {
         myUnitController = GetComponent<UnitController>();
         animator = GetComponentInChildren<Animator>();
-        agent = GetComponent<NavMeshAgent>();
+        // agent = GetComponent<NavMeshAgent>();
         isAttacking = false;
     }
 
@@ -98,7 +82,7 @@ public class UnitAttackController : MonoBehaviour
     {
         inAttackRange = true;
         // agent.ResetPath();
-        agent.avoidancePriority = 0;
+        // agent.avoidancePriority = 0;
         // if (agent.enabled)
         // {
         //     agent.isStopped = true;
@@ -109,7 +93,7 @@ public class UnitAttackController : MonoBehaviour
     private async void StopAttack()
     {
         inAttackRange = false;
-        agent.avoidancePriority = 50;
+        // agent.avoidancePriority = 50;
         await myUnitController.ToggleObstacle(false);
         // agent.isStopped = false;
     }
@@ -121,7 +105,7 @@ public class UnitAttackController : MonoBehaviour
         animator.SetInteger("Attack", variant);
     }
 
-    private void InterruptAttack()
+    public void InterruptAttack()
     {
         isAttacking = false;
         animator.SetInteger("Attack", 0);

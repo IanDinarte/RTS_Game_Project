@@ -11,9 +11,9 @@ GameObject:
   - component: {fileID: 6161107851525678214}
   - component: {fileID: 8446204247014966582}
   - component: {fileID: 3229487768969186516}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: Body
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 4668824488751384246}
   - component: {fileID: -2144713302609951580}
   - component: {fileID: 4044980445805575366}
-  m_Layer: 6
+  m_Layer: 7
   m_Name: Enemy_Unit_Test
   m_TagString: Enemy
   m_Icon: {fileID: 0}
@@ -254,16 +254,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98f0eba9b4dd693a5b42b38238dd8dd8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitController
-  unitAttackController: {fileID: 0}
-  wpnav: {fileID: 0}
   currentBehaviour: 0
   aggroRange: 3
   isMoving: 0
   isManualMove: 0
   currentDestination: {x: 0, y: 0}
-  reachThreshold: 0.25
   behaviourDelay: 0
   lastBehaviourRefreshTime: 0
+  stuckAnchor: {x: 0, y: 0, z: 0}
+  stuckLimit: 0.5
+  debugTimer: 2
 --- !u!114 &4668824488751384246
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -280,7 +280,6 @@ MonoBehaviour:
   maxHealth: 75
   currentHealth: 75
   armor: 0
-  attackSlots: []
 --- !u!114 &-2144713302609951580
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -325,9 +324,9 @@ GameObject:
   m_Component:
   - component: {fileID: 1717603066918535578}
   - component: {fileID: 8867601007499093228}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: Selected
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -418,7 +417,7 @@ GameObject:
   - component: {fileID: 4455208648628943228}
   m_Layer: 0
   m_Name: HealthBar
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -464,7 +463,7 @@ GameObject:
   - component: {fileID: 4244882790323650674}
   m_Layer: 0
   m_Name: Fill
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -529,9 +528,9 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 1
+  m_SortingLayerID: -739061213
+  m_SortingLayer: 2
+  m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: ea336ef89988caeaf856174b49ff8793, type: 3}
   m_Color: {r: 1, g: 0, b: 0, a: 1}
@@ -555,7 +554,7 @@ GameObject:
   - component: {fileID: 7179446705755994908}
   m_Layer: 0
   m_Name: Background
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -620,9 +619,9 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingLayerID: -739061213
+  m_SortingLayer: 2
+  m_SortingOrder: -1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   m_Color: {r: 0, g: 0, b: 0, a: 1}
@@ -644,13 +643,13 @@ GameObject:
   m_Component:
   - component: {fileID: 748771874993932840}
   - component: {fileID: 5149734011629094562}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: Feet
-  m_TagString: Enemy
+  m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &748771874993932840
 Transform:
   m_ObjectHideFlags: 0

@@ -8,10 +8,9 @@ using UnityEngine.InputSystem;
 
 
 /**
-- direcao da formação ser a direção praonde eles andaram
-- settings pro navmesh:
-    - tile: 1024 (default: 256)
-    - voxel: 0.01 (default: 0.1666667)
+ * Manter formação quando andam em formação pra evitar empurra empurra
+ * Behaviour agrar no mais proximo
+ * 
 */
 public class GameRTSController : MonoBehaviour
 {
@@ -87,7 +86,7 @@ public class GameRTSController : MonoBehaviour
                         UnitHitController hitController = unitToDestroy.GetComponent<UnitHitController>();
                         if (hitController != null)
                         {
-                            hitController.CurrentHealth = 0;
+                            hitController.Die();
                         }
                     }
                 }
@@ -210,8 +209,6 @@ public class GameRTSController : MonoBehaviour
 
                     foreach (UnitController unit in selectedUnitList)
                     {
-                        unit.InterruptAction();
-
                         if (targetUnit != null)
                         {
                             // Debug.Log("ataca");
@@ -221,7 +218,6 @@ public class GameRTSController : MonoBehaviour
                         {
                             // Debug.Log("move");
                             unit.OrderMove(targetPositionList[targetPositionListIndex]);
-                            // unit.wpnav.Set
                         }
 
                         targetPositionListIndex++;

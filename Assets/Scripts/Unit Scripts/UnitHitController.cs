@@ -10,15 +10,14 @@ public class UnitHitController : MonoBehaviour
     private UnitController unitController;
     public HealthBar healthBar;
     private NavMeshAgent agent;
+    private NavMeshObstacle obstacle;
     private Animator animator;
     [SerializeField] private int maxHealth;
     [SerializeField] private int currentHealth;
     [SerializeField] private int armor;
-    public int MaxHealth { get => maxHealth; set => maxHealth = value; }
-    public int CurrentHealth { get => currentHealth; set => currentHealth = value; }
+    // public int MaxHealth { get => maxHealth; set => maxHealth = value; }
+    // public int CurrentHealth { get => currentHealth; set => currentHealth = value; }
     private bool isDead;
-    
-    public Vector2[] attackSlots;
 
     private void Awake()
     {
@@ -26,6 +25,7 @@ public class UnitHitController : MonoBehaviour
         unitController = GetComponent<UnitController>();
         animator = GetComponentInChildren<Animator>();
         agent = GetComponent<NavMeshAgent>();
+        obstacle = GetComponent<NavMeshObstacle>();
         healthBar = GetComponentInChildren<HealthBar>();
         healthBar.SetVisible(false);
 
@@ -34,14 +34,14 @@ public class UnitHitController : MonoBehaviour
 
     private void Update()
     {
-        if (CurrentHealth > maxHealth)
+        if (currentHealth > maxHealth)
         {
-            CurrentHealth = maxHealth;
+            currentHealth = maxHealth;
         }
 
-        if (CurrentHealth <= 0 && !isDead)
+        if (currentHealth <= 0 && !isDead)
         {
-            CurrentHealth = 0;
+            currentHealth = 0;
             Die();
         }
     }
@@ -70,17 +70,30 @@ public class UnitHitController : MonoBehaviour
 
         damage -= (int)(damage * mitigation);
 
-        CurrentHealth -= damage;
-        healthBar.UpdateHealthBar(CurrentHealth, maxHealth);
+        currentHealth -= damage;
+        healthBar.UpdateHealthBar(currentHealth, maxHealth);
         healthBar.SetVisible(true);
 
-        if (CurrentHealth <= 0)
+        if (currentHealth <= 0)
         {
             Die();
         }
     }
 
-    private void Die()
+    public void Heal(int amount)
+    {
+        currentHealth += amount;
+
+        healthBar.UpdateHealthBar(currentHealth, maxHealth);
+
+        if (currentHealth >= maxHealth)
+        {
+            currentHealth = maxHealth;
+            healthBar.SetVisible(false);
+        }
+    }
+
+    public async void Die()
     {
         gameObject.tag = "Dead";
         animator.SetBool("Dead", true);
@@ -89,15 +102,35 @@ public class UnitHitController : MonoBehaviour
         if (unitController != null)
         {
             unitController.CurrentBehaviour = UnitController.UnitBehaviour.PASSIVE;
+            // unitController.enabled = false;
             if (GameRTSController.Instance != null)
             {
                 GameRTSController.Instance.DeselectUnit(unitController);
             }
         }
 
+        agent.enabled = false;
+        obstacle.enabled = false;
         healthBar.SetVisible(false);
+        unitAttackController.InterruptAttack();
         unitAttackController.CurrentTarget = null;
         unitAttackController.CurrentTargetHitController = null;
-        agent.enabled = false;
+
+        if (currentHealth > 0)
+        {
+            currentHealth = 0;
+        }
+
+    }
+
+    public void Revive()
+    {
+        gameObject.tag = "Player";
+        animator.SetBool("Dead", false);
+        isDead = false;
+
+        currentHealth = maxHealth;
+
+        agent.enabled = true;
     }
 }
