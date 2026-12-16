@@ -2,12 +2,6 @@ using System;
 using System.Linq;
 using UnityEngine;
 
-public struct ResourceAmount
-{
-    public ResourceType Type;
-    public int Amount;
-}
-
 public class ResourceController : MonoBehaviour
 {
     [SerializeField] private Resource[] resources;

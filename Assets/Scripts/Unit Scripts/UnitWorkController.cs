@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class UnitWorkController : MonoBehaviour
@@ -36,6 +38,11 @@ public class UnitWorkController : MonoBehaviour
         resourceFilter = new ContactFilter2D();
         resourceFilter.SetLayerMask(resourceLayer);
         resourceFilter.useTriggers = true;
+    }
+
+    private void Start()
+    {
+        GameRTSController.Instance.workerUnitList.Add(this);
     }
 
     private void Update()
@@ -115,7 +122,16 @@ public class UnitWorkController : MonoBehaviour
 
     private void Deposit()
     {
-        // isDepositing = false;
+        if (depositTarget == GameRTSController.Instance.MainUnit.gameObject
+        || depositTarget.TryGetComponent(out DepositController depositController) && depositController.IsPortal)
+        {
+            GameResourceController.Instance.AddResource(new ResourceAmount { Type = resourceType, Amount = carrying });
+        }
+        else if (depositController.HasSpace())
+        {
+            depositController.AddResource(new ResourceAmount { Type = resourceType, Amount = carrying });
+        }
+
         carrying = 0;
         depositTarget = null;
         inRange = false;
@@ -123,11 +139,6 @@ public class UnitWorkController : MonoBehaviour
 
     public void SetTargetResource(ResourceController resource)
     {
-        // if (carrying >= bagCapacity)
-        // {
-        //     return;
-        // }
-
         if (isGathering)
         {
             InterruptGather();
@@ -194,7 +205,21 @@ public class UnitWorkController : MonoBehaviour
 
     private GameObject GetClosestDeposit()
     {
-        return GameRTSController.Instance.MainUnit.gameObject;
+        GameObject deposit = GameRTSController.Instance.MainUnit.gameObject;
+
+        float distance = ((Vector2)deposit.transform.position - (Vector2)transform.position).sqrMagnitude;
+        foreach (DepositController newDeposit in GameRTSController.Instance.depositBuildings)
+        {
+            if (!newDeposit.HasSpace()) continue;
+
+            float newDistance = ((Vector2)newDeposit.transform.position - (Vector2)transform.position).sqrMagnitude;
+            if (newDistance < distance)
+            {
+                distance = newDistance;
+                deposit = newDeposit.gameObject;
+            }
+        }
+        return deposit;
     }
 
     private ResourceController SearchResource()

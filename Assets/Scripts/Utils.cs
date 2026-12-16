@@ -1,10 +1,11 @@
-
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public static class Utils
 {
-
     public static Vector3 GetWorldMousePosition()
     {
         if (Mouse.current == null || Camera.main == null)
@@ -50,5 +51,42 @@ public static class Utils
         }
 
         return damage - (int)(damage * mitigation);
+    }
+    public static GameObject GetFrontTarget(Collider2D[] collider2DArray, string targetTag)
+    {
+        GameObject frontTarget = null;
+        float lowestY = float.MaxValue;
+
+        foreach (Collider2D collider2D in collider2DArray)
+        {
+            GameObject target = collider2D.gameObject;
+
+            if (target.CompareTag("Scenery") || target.CompareTag("Untagged")) continue;
+
+            if (target.CompareTag("Resource")
+            && GameRTSController.Instance.SelectionController.SelectedUnitList.Any(u => u.Type == UnitType.WORKER))
+            {
+                if (target.GetComponent<ResourceController>() != null)
+                {
+                    if (target.transform.position.y < lowestY)
+                    {
+                        lowestY = target.transform.position.y;
+                        frontTarget = target;
+                    }
+                }
+            }
+            else
+            {
+                if (target.GetComponent<UnitController>() != null && target.CompareTag(targetTag))
+                {
+                    if (target.transform.position.y < lowestY)
+                    {
+                        lowestY = target.transform.position.y;
+                        frontTarget = target;
+                    }
+                }
+            }
+        }
+        return frontTarget;
     }
 }

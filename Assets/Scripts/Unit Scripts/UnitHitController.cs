@@ -8,10 +8,11 @@ public class UnitHitController : MonoBehaviour
 {
     private UnitAttackController unitAttackController;
     private UnitController unitController;
-    public HealthBar healthBar;
+    private HealthBar healthBar;
     private NavMeshAgent agent;
     private NavMeshObstacle obstacle;
     private Animator animator;
+
     [SerializeField] private int maxHealth;
     [SerializeField] private int currentHealth;
     [SerializeField] private int armor;
@@ -81,9 +82,9 @@ public class UnitHitController : MonoBehaviour
 
         if (unitController != null)
         {
-            if (GameRTSController.Instance != null)
+            if (GameRTSController.Instance != null) //fazer a cena de evento
             {
-                GameRTSController.Instance.DeselectUnit(unitController);
+                GameRTSController.Instance.SelectionController.DeselectUnit(unitController);
             }
         }
 
@@ -103,7 +104,6 @@ public class UnitHitController : MonoBehaviour
         {
             currentHealth = 0;
         }
-
     }
 
     public void Revive()
