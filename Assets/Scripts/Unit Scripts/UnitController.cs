@@ -3,6 +3,28 @@ using NavMeshPlus.Components;
 using UnityEngine;
 using UnityEngine.AI;
 
+/**
+     * How the units will behave when provoked (i.e attacked or aggroed).
+     * AGGRESSIVE: Will follow the target until it's dead.
+     * DEFENSIVE: Will follow the target to a certain point then go back.
+     * STAND: Won't follow the target but will attack if it's in range.
+     * PASSIVE: Won't react at all.
+    */
+public enum UnitBehaviour
+{
+    AGGRESSIVE = 0,
+    DEFENSIVE = 1,
+    STAND = 2,
+    PASSIVE = 3
+}
+
+public enum UnitType
+{
+    REGULAR = 0,
+    WORKER = 1,
+    MAIN = 2
+}
+
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(NavMeshObstacle))]
 public class UnitController : MonoBehaviour
@@ -13,27 +35,10 @@ public class UnitController : MonoBehaviour
     private NavMeshAgent agent;
     private NavMeshObstacle navMeshObstacle;
     private UnitAttackController unitAttackController;
+    private UnitWorkController unitWorkController;
 
-    /**
-     * How the units will behave when provoked (i.e attacked or aggroed).
-     * AGGRESSIVE: Will follow the target until it's dead.
-     * DEFENSIVE: Will follow the target to a certain point then go back.
-     * STAND: Won't follow the target but will attack if it's in range.
-     * PASSIVE: Won't react at all.
-    */
-    public enum UnitBehaviour
-    {
-        AGGRESSIVE,
-        DEFENSIVE,
-        STAND,
-        PASSIVE
-    }
-    [SerializeField] private UnitBehaviour currentBehaviour = UnitBehaviour.AGGRESSIVE;
-    public UnitBehaviour CurrentBehaviour { get => currentBehaviour; set => currentBehaviour = value; }
+    [SerializeField] private UnitType type;
 
-    [SerializeField] private float aggroRange;
-    [SerializeField] private LayerMask enemyLayer;
-    [SerializeField] private ContactFilter2D enemyFilter;
     public bool isMoving;
     public bool isManualMove;
     private float repathDelay = 0.5f;
@@ -42,10 +47,6 @@ public class UnitController : MonoBehaviour
     private int obstacleToggleVersion;
     private NavMeshPath calcPath;
 
-    [Header("Behaviour")]
-    [SerializeField] private float behaviourDelay = 1f;
-    [SerializeField] private float lastBehaviourRefreshTime;
-    private readonly Collider2D[] hitBuffer = new Collider2D[8];
 
     [SerializeField] private Vector3 stuckAnchor;
     private float stuckTimer;
@@ -55,20 +56,18 @@ public class UnitController : MonoBehaviour
     [SerializeField] private float debugTimer = 2f;
     private float timer;
 
+    public UnitType Type { get => type; set => type = value; }
+
     private void Awake()
     {
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         unitAttackController = GetComponent<UnitAttackController>();
+        unitWorkController = GetComponent<UnitWorkController>();
         animator = GetComponentInChildren<Animator>();
         navMeshObstacle = GetComponent<NavMeshObstacle>();
         agent = GetComponent<NavMeshAgent>();
 
         calcPath = new NavMeshPath();
-
-        enemyFilter = new ContactFilter2D();
-        enemyFilter.SetLayerMask(enemyLayer);
-        // enemyFilter.SetLayerMask(LayerMask.GetMask(gameObject.CompareTag("Enemy") ? "AllyUnit" : "HostileUnit"));
-        enemyFilter.useTriggers = true;
 
         if (agent.enabled)
         {
@@ -80,7 +79,16 @@ public class UnitController : MonoBehaviour
         SetSelectedVisible(false);
     }
 
-    void Update()
+    private void Start()
+    {
+        if (Type == UnitType.MAIN)
+        {
+            GameRTSController.Instance.RegisterMainUnit(this);
+            // Debug.Log("Main Unit: " + GameRTSController.Instance.MainUnit.gameObject.name);
+        }
+    }
+
+    private void Update()
     {
         timer -= Time.deltaTime;
         if (timer <= 0)
@@ -89,30 +97,30 @@ public class UnitController : MonoBehaviour
             // Debug.Log("Path Pending: " + agent.pathPending + "| Has Path: " + agent.hasPath + "| Velocity: " + agent.velocity.sqrMagnitude);
         }
 
-        if (unitAttackController != null)
-        {
-            if (unitAttackController.CurrentTarget != null)
-            {
-                if (!unitAttackController.inAttackRange)
-                {
-                    // if (Time.time >= nextRepathTime)
-                    // {
-                    SetDestination(unitAttackController.CurrentTarget.transform.position);
-                    // }
-                }
-                else
-                {
-                    Stop();
-                }
-            }
-            else if (unitAttackController.CurrentTarget == null && !isManualMove && !isMoving)
-            {
-                if (Time.time >= lastBehaviourRefreshTime + behaviourDelay)
-                {
-                    AutoBehave(null);
-                }
-            }
-        }
+        // if (unitAttackController != null)
+        // {
+        //     if (unitAttackController.CurrentTarget != null)
+        //     {
+        //         if (!unitAttackController.inAttackRange)
+        //         {
+        //             // if (Time.time >= nextRepathTime)
+        //             // {
+        //             SetDestination(unitAttackController.CurrentTarget.transform.position);
+        //             // }
+        //         }
+        //         else
+        //         {
+        //             Stop();
+        //         }
+        //     }
+        //     else if (unitAttackController.CurrentTarget == null && !isManualMove && !isMoving)
+        //     {
+        //         if (Time.time >= lastBehaviourRefreshTime + behaviourDelay)
+        //         {
+        //             AutoBehave(null);
+        //         }
+        //     }
+        // }
 
         if (!agent.isOnNavMesh) return;
 
@@ -133,7 +141,7 @@ public class UnitController : MonoBehaviour
         //     Stop();
         // }
 
-        if (agent.hasPath || unitAttackController.CurrentTarget != null && !unitAttackController.inAttackRange)
+        if (agent.hasPath || unitAttackController != null && unitAttackController.CurrentTarget != null && !unitAttackController.InAttackRange)
         {
             if ((transform.position - stuckAnchor).sqrMagnitude > agent.radius * agent.radius * 0.25f)
             {
@@ -145,13 +153,16 @@ public class UnitController : MonoBehaviour
                 stuckTimer = 0f;
                 Stop();
                 nextRepathTime = Time.time + repathDelay;
-                if (unitAttackController != null && unitAttackController.CurrentTarget != null)
+                if (unitAttackController != null)
                 {
-                    AutoBehave(unitAttackController.CurrentTarget);
-                }
-                else
-                {
-                    AutoBehave(null);
+                    if (unitAttackController.CurrentTarget != null)
+                    {
+                        unitAttackController.AutoBehave(unitAttackController.CurrentTarget);
+                    }
+                    else
+                    {
+                        unitAttackController.AutoBehave(null);
+                    }
                 }
             }
         }
@@ -172,29 +183,31 @@ public class UnitController : MonoBehaviour
         selectedGameObject.SetActive(visible);
     }
 
+    //passar setattack e resource target pros respetivos controllers
     public void OrderMove(Vector2 pos)
     {
         // currentDestination = pos;
         SetAttackTarget(null);
+        SetTargetResource(null);
         isManualMove = true;
-        lastBehaviourRefreshTime = Time.time;
-        if (unitAttackController != null)
-        {
-            unitAttackController.InterruptAttack();
-        }
+        if (unitAttackController != null) unitAttackController.LastBehaviourRefreshTime = Time.time;
         // agent.SetDestination(pos);
         SetDestination(pos);
     }
 
+    public void OrderGather(ResourceController resource)
+    {
+        if (agent.enabled)
+        {
+            agent.ResetPath();
+        }
+        SetAttackTarget(null);
+        isManualMove = true;
+        SetTargetResource(resource);
+    }
+
     public async void SetDestination(Vector2 pos)
     {
-        // if (NavMesh.CalculatePath(transform.position, pos, agent.areaMask, calcPath)
-        // && calcPath.status == NavMeshPathStatus.PathPartial && calcPath.corners.Length > 0)
-        // {
-        //     nextRepathTime = Time.time + repathDelay;
-        //     pos = calcPath.corners[calcPath.corners.Length - 1];
-        // }
-
         await ToggleObstacle(false);
         agent.SetDestination(pos);
     }
@@ -220,30 +233,74 @@ public class UnitController : MonoBehaviour
         {
             agent.ResetPath();
         }
-        lastBehaviourRefreshTime = Time.time;
+
         if (unitAttackController != null)
         {
-            unitAttackController.InterruptAttack();
+            unitAttackController.LastBehaviourRefreshTime = Time.time;
+            // unitAttackController.InterruptAttack();
+            SetAttackTarget(null);
         }
-        SetAttackTarget(null);
+
+        if (unitWorkController != null)
+        {
+            SetTargetResource(null);
+        }
     }
 
     public void SetAttackTarget(UnitController attackTarget)
     {
-        unitAttackController.InterruptAttack();
-        unitAttackController.CurrentTarget = attackTarget;
-
-        if (attackTarget != null)
+        if (agent.enabled)
         {
-            isManualMove = false;
-            // SetDestination(attackTarget.transform.position);
-            unitAttackController.CurrentTargetHitController = attackTarget.GetComponent<UnitHitController>();
+            agent.ResetPath();
         }
-        else
+
+        if (unitAttackController != null)
         {
-            unitAttackController.CurrentTargetHitController = null;
+            unitAttackController.SetAttackTarget(attackTarget);
         }
     }
+
+    public void SetTargetResource(ResourceController resource)
+    {
+        if (agent.enabled)
+        {
+            agent.ResetPath();
+        }
+
+        if (unitWorkController != null)
+        {
+            unitWorkController.SetTargetResource(resource);
+            unitWorkController.isForcedAction = isManualMove;
+        }
+    }
+
+    // public void SetAttackTarget(UnitController attackTarget)
+    // {
+    //     if (agent.enabled)
+    //     {
+    //         agent.ResetPath();
+    //     }
+
+    //     if (unitAttackController != null)
+    //     {
+    //         if (unitAttackController.isAttacking)
+    //         {
+    //             unitAttackController.InterruptAttack();
+    //         }
+    //         unitAttackController.CurrentTarget = attackTarget;
+
+    //         if (attackTarget != null)
+    //         {
+    //             isManualMove = false;
+    //             // SetDestination(attackTarget.transform.position);
+    //             unitAttackController.CurrentTargetHitController = attackTarget.GetComponent<UnitHitController>();
+    //         }
+    //         else
+    //         {
+    //             unitAttackController.CurrentTargetHitController = null;
+    //         }
+    //     }
+    // }
 
     private void UpdateFacingDirection()
     {
@@ -254,7 +311,7 @@ public class UnitController : MonoBehaviour
                 spriteRenderer.flipX = agent.velocity.x < 0f;
             }
         }
-        else if (unitAttackController != null && unitAttackController.CurrentTarget != null && unitAttackController.inAttackRange == true)
+        else if (unitAttackController != null && unitAttackController.CurrentTarget != null && unitAttackController.InAttackRange == true)
         {
             float dirToTargetX = unitAttackController.CurrentTarget.transform.position.x - transform.position.x;
             if (Mathf.Abs(dirToTargetX) > 0.01f)
@@ -264,57 +321,8 @@ public class UnitController : MonoBehaviour
         }
     }
 
-    private void AutoBehave(UnitController unitToIgnore)
-    {
-        UnitController ignoreUnit = unitToIgnore;
-        lastBehaviourRefreshTime = Time.time;
+    //passar pro attack controller
 
-        switch (currentBehaviour)
-        {
-            case UnitBehaviour.AGGRESSIVE:
-                SetAttackTarget(GetEnemyInRange(ignoreUnit));
-                break;
-            case UnitBehaviour.DEFENSIVE:
-                break;
-            case UnitBehaviour.STAND:
-                break;
-            case UnitBehaviour.PASSIVE:
-                break;
-            default:
-                break;
-        }
-    }
-
-    private UnitController GetEnemyInRange(UnitController ignoreUnit)
-    {
-        int count = Physics2D.OverlapCircle(transform.position, aggroRange, enemyFilter, hitBuffer);
-        UnitController enemyController = null;
-        float distance = float.MaxValue;
-        Debug.Log($"{name}: count={count}/{hitBuffer.Length}");
-
-        for (int i = 0; i < count; i++)
-        {
-            // bool isEnemy = gameObject.CompareTag("Enemy")
-            // ? hitBuffer[i].CompareTag("Ally") || hitBuffer[i].CompareTag("Player")
-            // : hitBuffer[i].CompareTag("Enemy");
-
-            // if (!isEnemy) continue;
-
-            UnitController newEnemyController = hitBuffer[i].GetComponent<UnitController>();
-            if (newEnemyController == null || newEnemyController == ignoreUnit) continue;
-
-            float newDistance = ((Vector2)hitBuffer[i].transform.position - (Vector2)transform.position).sqrMagnitude;
-            if (newDistance < distance)
-            {
-                distance = newDistance;
-                enemyController = newEnemyController;
-            }
-
-            // return enemyController;
-        }
-        Debug.Log(enemyController);
-        return enemyController;
-    }
 
     public async Awaitable ToggleObstacle(bool toggle)
     {

@@ -7,17 +7,19 @@ TagManager:
   - Enemy
   - Ally
   - Dead
+  - Scenery
+  - Resource
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - Terrain
   - Water
   - UI
   - AllyUnit
   - HostileUnit
   - Corpse
-  - 
+  - Resource
   - 
   - 
   - 

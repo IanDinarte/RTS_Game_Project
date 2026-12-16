@@ -49,29 +49,7 @@ public class UnitHitController : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
-        float mitigation = 1f;
-
-        if (armor > 100)
-        {
-            int diference = armor - 100;
-
-            mitigation = (float)((armor - diference) * 0.6f) / 100;
-
-            mitigation += (float)(diference * 0.3f) / 100;
-        }
-        else
-        {
-            mitigation = (float)(armor * 0.6f) / 100;
-        }
-
-        if (mitigation > 0.9f)
-        {
-            mitigation = 0.9f;
-        }
-
-        damage -= (int)(damage * mitigation);
-
-        currentHealth -= damage;
+        currentHealth -= Utils.MitigateDamage(damage, armor);
         healthBar.UpdateHealthBar(currentHealth, maxHealth);
         healthBar.SetVisible(true);
 
@@ -103,20 +81,23 @@ public class UnitHitController : MonoBehaviour
 
         if (unitController != null)
         {
-            unitController.CurrentBehaviour = UnitController.UnitBehaviour.PASSIVE;
-            // unitController.enabled = false;
             if (GameRTSController.Instance != null)
             {
                 GameRTSController.Instance.DeselectUnit(unitController);
             }
         }
 
+        if (unitAttackController != null)
+        {
+            unitAttackController.CurrentBehaviour = UnitBehaviour.PASSIVE;
+            unitAttackController.InterruptAttack();
+            unitAttackController.CurrentTarget = null;
+            unitAttackController.CurrentTargetHitController = null;
+        }
+
         agent.enabled = false;
         obstacle.enabled = false;
         healthBar.SetVisible(false);
-        unitAttackController.InterruptAttack();
-        unitAttackController.CurrentTarget = null;
-        unitAttackController.CurrentTargetHitController = null;
 
         if (currentHealth > 0)
         {

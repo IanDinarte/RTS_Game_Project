@@ -5,29 +5,44 @@ using UnityEngine.AI;
 */
 public class UnitAttackController : MonoBehaviour
 {
-    // private NavMeshAgent agent;
     private Animator animator;
-    private UnitController myUnitController;
-
-    [SerializeField] private UnitController currentTarget;
-    [SerializeField] private UnitHitController currentTargetHitController;
+    private UnitController unitController;
+    private UnitController currentTarget;
+    private UnitHitController currentTargetHitController;
     public UnitController CurrentTarget { get => currentTarget; set => currentTarget = value; }
     public UnitHitController CurrentTargetHitController { get => currentTargetHitController; set => currentTargetHitController = value; }
 
-    [SerializeField] public int attackDamage;
+    [Header("Behaviour")]
+    [SerializeField] private UnitBehaviour currentBehaviour = UnitBehaviour.AGGRESSIVE;
+    [SerializeField] private float aggroRange;
+    [SerializeField] private float behaviourDelay = 1f;
+    private float lastBehaviourRefreshTime;
+    [SerializeField] private LayerMask enemyLayer;
+    private ContactFilter2D enemyFilter;
+    private readonly Collider2D[] hitBuffer = new Collider2D[4];
+
+    public UnitBehaviour CurrentBehaviour { get => currentBehaviour; set => currentBehaviour = value; }
+    public float LastBehaviourRefreshTime { get => lastBehaviourRefreshTime; set => lastBehaviourRefreshTime = value; }
+
+    [Header("Attack Stats")]
+    [SerializeField] private int attackDamage;
     [SerializeField] private float attackRange;
-    public bool inAttackRange;
-    [SerializeField] public float attackCooldown;
+    [SerializeField] private bool inAttackRange;
+    [SerializeField] private float attackCooldown;
     private float lastAttackTime;
     private bool isAttacking;
-    public float AttackRange { get => attackRange; set => attackRange = value; }
+
+    public bool InAttackRange { get => inAttackRange; set => inAttackRange = value; }
 
     void Awake()
     {
-        myUnitController = GetComponent<UnitController>();
+        unitController = GetComponent<UnitController>();
         animator = GetComponentInChildren<Animator>();
-        // agent = GetComponent<NavMeshAgent>();
         isAttacking = false;
+
+        enemyFilter = new ContactFilter2D();
+        enemyFilter.SetLayerMask(enemyLayer);
+        enemyFilter.useTriggers = true;
     }
 
     void Update()
@@ -48,11 +63,12 @@ public class UnitAttackController : MonoBehaviour
             }
             else
             {
-                if (Vector2.Distance(this.transform.position, CurrentTarget.transform.position) <= attackRange)
+                if (Vector2.Distance(CurrentTarget.transform.position, transform.position) <= attackRange)
                 {
-                    if (!inAttackRange)
+                    if (!InAttackRange)
                     {
-                        StartAttack();
+                        InAttackRange = true;
+                        unitController.Stop();
                     }
 
                     if (Time.time >= lastAttackTime + attackCooldown && isAttacking == false)
@@ -64,6 +80,10 @@ public class UnitAttackController : MonoBehaviour
                 else
                 {
                     StopAttack();
+                    if (!isAttacking)//boneco desiste do alvo se ele sair do aggro range enquanto esta parado.
+                    {
+                        unitController.SetDestination(CurrentTarget.transform.position);
+                    }
                 }
             }
         }
@@ -71,30 +91,43 @@ public class UnitAttackController : MonoBehaviour
         {
             if (isAttacking)
             {
-                myUnitController.Stop();
+                unitController.Stop();
                 InterruptAttack();
+            }
+
+            if (!unitController.isManualMove && !unitController.isMoving)
+            {
+                if (Time.time >= LastBehaviourRefreshTime + behaviourDelay)
+                {
+                    AutoBehave(null);
+                }
             }
         }
     }
 
-    private async void StartAttack()
+    public void SetAttackTarget(UnitController attackTarget)
     {
-        inAttackRange = true;
-        // agent.ResetPath();
-        // agent.avoidancePriority = 0;
-        // if (agent.enabled)
-        // {
-        //     agent.isStopped = true;
-        // }
-        // myUnitController.Stop();
+        if (isAttacking)
+        {
+            InterruptAttack();
+        }
+        currentTarget = attackTarget;
+
+        if (attackTarget != null)
+        {
+            unitController.isManualMove = false;
+            currentTargetHitController = attackTarget.GetComponent<UnitHitController>();
+        }
+        else
+        {
+            currentTargetHitController = null;
+        }
     }
 
     private async void StopAttack()
     {
-        inAttackRange = false;
-        // agent.avoidancePriority = 50;
-        await myUnitController.ToggleObstacle(false);
-        // agent.isStopped = false;
+        InAttackRange = false;
+        await unitController.ToggleObstacle(false);
     }
 
     private void Attack()
@@ -124,5 +157,49 @@ public class UnitAttackController : MonoBehaviour
         animator.SetInteger("Attack", 0);
         isAttacking = false;
         lastAttackTime = Time.time;
+    }
+
+    public void AutoBehave(UnitController unitToIgnore)
+    {
+        UnitController ignoreUnit = unitToIgnore;
+        LastBehaviourRefreshTime = Time.time;
+
+        // Debug.Log("auto behaving");
+        switch (currentBehaviour)
+        {
+            case UnitBehaviour.AGGRESSIVE:
+                SetAttackTarget(GetEnemyInRange(ignoreUnit));
+                break;
+            case UnitBehaviour.DEFENSIVE:
+                break;
+            case UnitBehaviour.STAND:
+                break;
+            case UnitBehaviour.PASSIVE:
+                break;
+            default:
+                break;
+        }
+    }
+
+    private UnitController GetEnemyInRange(UnitController ignoreUnit)
+    {
+        int count = Physics2D.OverlapCircle(transform.position, aggroRange, enemyFilter, hitBuffer);
+        UnitController enemyController = null;
+        float distance = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
+        {
+            UnitController newEnemyController = hitBuffer[i].GetComponent<UnitController>();
+            if (newEnemyController == null || newEnemyController == ignoreUnit) continue;
+
+            float newDistance = ((Vector2)hitBuffer[i].transform.position - (Vector2)transform.position).sqrMagnitude;
+            if (newDistance < distance)
+            {
+                distance = newDistance;
+                enemyController = newEnemyController;
+            }
+        }
+        // Debug.Log(enemyController);
+        return enemyController;
     }
 }

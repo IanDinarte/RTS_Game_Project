@@ -11,25 +11,30 @@ using UnityEngine.InputSystem;
  * Manter formação quando andarem em formação
  * 
  * depois de ter as mecanicas basicas:
- * -hud
  * -recursos
+ * -buildingController
+ * -levelProgressionController (perks, levels, unlocks de magia, skill tree)
+ * -gameJourneyController (eventos de jogo, quests, reputacao, etc)
+ * -hud
 */
 public class GameRTSController : MonoBehaviour
 {
     public static GameRTSController Instance { get; private set; }
 
-    private Vector2 startPosition;
-    private Vector2 endPosition;
+    public UnitController MainUnit { get; private set; }
+    public void RegisterMainUnit(UnitController unit) => MainUnit = unit;
+
+    private Vector2 startCursorPosition;
+    private Vector2 endCursorPosition;
 
     [SerializeField] private Transform selectionAreaTransform; //Selection Area Box
     [SerializeField] private int unitsPerRow; //Max units per row on formation (army)
     [SerializeField] public List<UnitController> selectedUnitList; //list of currently selected units
     [SerializeField] private float spacing; //gap between units in formation
+    [SerializeField] public List<UnitController> workerUnitList; //list of worker units (workcontroller?)
+    [SerializeField] private List<GameObject> depositPoints; //buildingController.IsDeposit
 
-    //navmesh agent stuff
-    [SerializeField] private float AvoidancePredictionTime = 2;
-    [SerializeField] private int PathfindingIterationsPerFrame = 100;
-
+    //keys
     private bool isShiftHeld;
     private bool isCtrlHeld;
 
@@ -51,8 +56,6 @@ public class GameRTSController : MonoBehaviour
         spacing = 0.5f;
         selectedUnitList = new List<UnitController>();
         selectionAreaTransform.gameObject.SetActive(false);
-        NavMesh.avoidancePredictionTime = AvoidancePredictionTime;
-        NavMesh.pathfindingIterationsPerFrame = PathfindingIterationsPerFrame;
     }
 
     private void Update()
@@ -63,50 +66,8 @@ public class GameRTSController : MonoBehaviour
         }
         else
         {
-            isShiftHeld = Keyboard.current.shiftKey.isPressed;
-            isCtrlHeld = Keyboard.current.ctrlKey.isPressed;
-
-            if (Keyboard.current.xKey.wasPressedThisFrame)
-            {
-                if (selectedUnitList.Count > 0)
-                {
-                    foreach (UnitController unit in selectedUnitList)
-                    {
-                        // unit.SetAttackTarget(null);
-                        unit.InterruptAction();
-                    }
-                }
-            }
-
-            if (Keyboard.current.deleteKey.wasPressedThisFrame || Keyboard.current.numpadPeriodKey.wasPressedThisFrame)
-            {
-                if (selectedUnitList.Count > 0)
-                {
-                    UnitController unitToDestroy = selectedUnitList.First();
-                    if (unitToDestroy != null)
-                    {
-                        UnitHitController hitController = unitToDestroy.GetComponent<UnitHitController>();
-                        if (hitController != null)
-                        {
-                            hitController.Die();
-                        }
-                    }
-                }
-            }
-
-            //DEBUG KEY
-            if (Keyboard.current.qKey.wasPressedThisFrame)
-            {
-                if (selectedUnitList.Count > 0 && !isDisplacing)
-                {
-                    // isDisplacing = true;
-                    foreach (UnitController unit in selectedUnitList)
-                    {
-                        // unit.agent.Move(jump);
-                        // DisplaceAgent(unit.agent, jump);
-                    }
-                }
-            }
+            HotkeysManager();
+            NumbersManager();
         }
 
         if (Mouse.current == null)
@@ -115,166 +76,239 @@ public class GameRTSController : MonoBehaviour
         }
         else
         {
-            //left click stuff
-            if (Mouse.current.leftButton.wasPressedThisFrame)
+            LeftClickManager();
+            RightClickManager();
+        }
+    }
+
+    private void NumbersManager()
+    {
+        if (Keyboard.current.digit1Key.wasPressedThisFrame) Debug.Log("magia 1");
+        if (Keyboard.current.digit2Key.wasPressedThisFrame) Debug.Log("magia 2");
+        if (Keyboard.current.digit3Key.wasPressedThisFrame) Debug.Log("magia 3");
+        if (Keyboard.current.digit4Key.wasPressedThisFrame) Debug.Log("magia 4");
+        if (Keyboard.current.digit5Key.wasPressedThisFrame) Debug.Log("magia 5");
+        if (Keyboard.current.digit6Key.wasPressedThisFrame) Debug.Log("magia 6");
+        if (Keyboard.current.digit7Key.wasPressedThisFrame) Debug.Log("magia 7");
+        if (Keyboard.current.digit8Key.wasPressedThisFrame) Debug.Log("magia 8");
+        if (Keyboard.current.digit9Key.wasPressedThisFrame) Debug.Log("magia 9");
+        if (Keyboard.current.digit0Key.wasPressedThisFrame) Debug.Log("magia 0");
+    }
+
+    private void HotkeysManager()
+    {
+        isShiftHeld = Keyboard.current.shiftKey.isPressed;
+        isCtrlHeld = Keyboard.current.ctrlKey.isPressed;
+
+        if (Keyboard.current.xKey.wasPressedThisFrame)
+        {
+            if (selectedUnitList.Count > 0)
             {
-                selectionAreaTransform.gameObject.SetActive(true);
-                startPosition = Utils.GetWorldMousePosition();
-
-                selectionAreaTransform.position = startPosition;
-            }
-
-            if (Mouse.current.leftButton.isPressed)
-            {
-                Vector3 currentMousePos = Utils.GetWorldMousePosition();
-
-                Vector3 lowerLeft = new Vector3(
-                    Mathf.Min(startPosition.x, currentMousePos.x),
-                    Mathf.Min(startPosition.y, currentMousePos.y)
-                );
-
-                Vector3 upperRight = new Vector3(
-                    Mathf.Max(startPosition.x, currentMousePos.x),
-                    Mathf.Max(startPosition.y, currentMousePos.y)
-                );
-
-                selectionAreaTransform.position = lowerLeft;
-                selectionAreaTransform.localScale = (upperRight - lowerLeft) * 100;
-            }
-
-            if (Mouse.current.leftButton.wasReleasedThisFrame)
-            {
-                if (!isShiftHeld && !isCtrlHeld)
+                foreach (UnitController unit in selectedUnitList)
                 {
-                    foreach (UnitController unitController in selectedUnitList)
-                    {
-                        unitController.SetSelectedVisible(false);
-                    }
-                    selectedUnitList.Clear();
+                    // unit.SetAttackTarget(null);
+                    unit.InterruptAction();
                 }
+            }
+        }
 
-                selectionAreaTransform.gameObject.SetActive(false);
-                endPosition = Utils.GetWorldMousePosition();
-
-                float dragDistance = Vector2.Distance(startPosition, endPosition);
-
-                if (dragDistance < 0.15f)
+        if (Keyboard.current.deleteKey.wasPressedThisFrame || Keyboard.current.numpadPeriodKey.wasPressedThisFrame)
+        {
+            if (selectedUnitList.Count > 0)
+            {
+                UnitController unitToDestroy = selectedUnitList.First();
+                if (unitToDestroy != null)
                 {
-                    Collider2D[] collider2DArray = Physics2D.OverlapPointAll(endPosition);
-
-                    UnitController targetUnit = GetFrontUnit(collider2DArray, "Player");
-
-                    if (targetUnit != null)
+                    UnitHitController hitController = unitToDestroy.GetComponent<UnitHitController>();
+                    if (hitController != null)
                     {
-                        targetUnit.SetSelectedVisible(true);
-                        selectedUnitList.Add(targetUnit);
+                        hitController.Die();
                     }
                 }
-                else
-                {
-                    Collider2D[] collider2DArray = Physics2D.OverlapAreaAll(startPosition, endPosition);
+            }
+        }
 
-                    foreach (Collider2D collider2D in collider2DArray)
+        //DEBUG KEY "q"
+        if (Keyboard.current.qKey.wasPressedThisFrame)
+        {
+            if (selectedUnitList.Count > 0 && !isDisplacing)
+            {
+                // isDisplacing = true;
+                foreach (UnitController unit in selectedUnitList)
+                {
+                    // unit.agent.Move(jump);
+                    // DisplaceAgent(unit.agent, jump);
+                }
+            }
+        }
+    }
+
+    private void LeftClickManager()
+    {
+        if (Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            selectionAreaTransform.gameObject.SetActive(true);
+            startCursorPosition = Utils.GetWorldMousePosition();
+
+            selectionAreaTransform.position = startCursorPosition;
+        }
+
+        if (Mouse.current.leftButton.isPressed)
+        {
+            Vector3 currentMousePos = Utils.GetWorldMousePosition();
+
+            Vector3 lowerLeft = new Vector3(
+                Mathf.Min(startCursorPosition.x, currentMousePos.x),
+                Mathf.Min(startCursorPosition.y, currentMousePos.y)
+            );
+
+            Vector3 upperRight = new Vector3(
+                Mathf.Max(startCursorPosition.x, currentMousePos.x),
+                Mathf.Max(startCursorPosition.y, currentMousePos.y)
+            );
+
+            selectionAreaTransform.position = lowerLeft;
+            selectionAreaTransform.localScale = (upperRight - lowerLeft) * 100;
+        }
+
+        if (Mouse.current.leftButton.wasReleasedThisFrame)
+        {
+            if (!isShiftHeld && !isCtrlHeld)
+            {
+                foreach (UnitController unitController in selectedUnitList)
+                {
+                    unitController.SetSelectedVisible(false);
+                }
+                selectedUnitList.Clear();
+            }
+
+            selectionAreaTransform.gameObject.SetActive(false);
+            endCursorPosition = Utils.GetWorldMousePosition();
+
+            float dragDistance = Vector2.Distance(startCursorPosition, endCursorPosition);
+
+            if (dragDistance < 0.15f)
+            {
+                Collider2D[] collider2DArray = Physics2D.OverlapPointAll(endCursorPosition);
+
+                GameObject front = GetFrontTarget(collider2DArray, "Player");
+                
+                if (front != null && front.TryGetComponent(out UnitController targetUnit))
+                {
+                    targetUnit.SetSelectedVisible(true);
+                    selectedUnitList.Add(targetUnit);
+                }
+            }
+            else
+            {
+                Collider2D[] collider2DArray = Physics2D.OverlapAreaAll(startCursorPosition, endCursorPosition);
+
+                foreach (Collider2D collider2D in collider2DArray)
+                {
+                    UnitController unitController = collider2D.GetComponent<UnitController>();
+                    if (unitController != null && collider2D.gameObject.CompareTag("Player"))
                     {
-                        UnitController unitController = collider2D.GetComponent<UnitController>();
-                        if (unitController != null && collider2D.gameObject.CompareTag("Player"))
+                        if (!selectedUnitList.Contains(unitController))
                         {
-                            if (!selectedUnitList.Contains(unitController))
+                            unitController.SetSelectedVisible(true);
+                            selectedUnitList.Add(unitController);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void RightClickManager()
+    {
+        if (Mouse.current.rightButton.wasPressedThisFrame)
+        {
+            Vector2 targetLocation = Utils.GetWorldMousePosition();
+
+            Collider2D[] collider2DArray = Physics2D.OverlapPointAll(targetLocation);
+
+            GameObject target = GetFrontTarget(collider2DArray, "Enemy");
+
+            if (selectedUnitList.Count > 0)
+            {
+                // List<Vector2> targetPositionList = GetPositionListRectangle(target, selectedUnitList.Count, unitPerRow);
+                List<Vector2> targetPositionList = GetOrientedFormationPositions(targetLocation);
+                int targetPositionListIndex = 0;
+
+                foreach (UnitController unit in selectedUnitList)
+                {
+                    if (target != null)
+                    {
+                        if (target.TryGetComponent(out UnitController targetUnit)) // ataca
+                        {
+                            unit.SetAttackTarget(targetUnit);
+                            continue;
+                        }
+                        else if (target.TryGetComponent(out ResourceController targetResource))// coleta
+                        {
+                            if (unit.Type == UnitType.WORKER && targetResource.HasResources())
                             {
-                                unitController.SetSelectedVisible(true);
-                                selectedUnitList.Add(unitController);
+                                Debug.Log("going to gather");
+                                unit.OrderGather(targetResource);
+                                continue;
                             }
                         }
                     }
-                }
-            }
 
-            //right click stuff
-            if (Mouse.current.rightButton.wasPressedThisFrame)
-            {
-                Vector2 target = Utils.GetWorldMousePosition();
+                    unit.OrderMove(targetPositionList[targetPositionListIndex]);
 
-                Collider2D[] collider2DArray = Physics2D.OverlapPointAll(target);
-
-                UnitController targetUnit = GetFrontUnit(collider2DArray, "Enemy");
-
-                /*
-                isso dentro da cena de mover se calhar, que dai eles se movem pro local
-                e quando chegam la começam a atacar, e enquanto o inimigo for alvo eles
-                atualizam o destino pro inimigo e continuam seguindo e atacando.
-                */
-                if (selectedUnitList.Count > 0)
-                {
-                    // List<Vector2> targetPositionList = GetPositionListRectangle(target, selectedUnitList.Count, unitPerRow);
-                    List<Vector2> targetPositionList = GetOrientedFormationPositions(target);
-                    int targetPositionListIndex = 0;
-
-                    foreach (UnitController unit in selectedUnitList)
-                    {
-                        if (targetUnit != null)
-                        {
-                            // Debug.Log("ataca");
-                            unit.SetAttackTarget(targetUnit);
-                        }
-                        else
-                        {
-                            // Debug.Log("move");
-                            unit.OrderMove(targetPositionList[targetPositionListIndex]);
-                        }
-
-                        targetPositionListIndex++;
-                    }
+                    targetPositionListIndex++;
                 }
             }
         }
     }
 
-    private async void DisplaceAgent(NavMeshAgent agent, Vector2 offset)
+    private GameObject GetFrontTarget(Collider2D[] collider2DArray, string targetTag)
     {
-        if (agent == null || !agent.isOnNavMesh) return;
-
-        Debug.Log("Displacing instance");
-        Vector3 startPos = agent.transform.position;
-        Vector3 targetPos = startPos + new Vector3(offset.x, offset.y);
-
-        while (agent != null && Vector3.Distance(agent.transform.position, targetPos) > 0.01f)
-        {
-            Vector3 nextPos = Vector3.MoveTowards(agent.transform.position, targetPos, agent.speed * Time.deltaTime);
-
-            Vector3 step = nextPos - agent.transform.position;
-
-            Vector3 before = agent.transform.position;
-            agent.Move(step);
-            Debug.Log($"step={step} ({step.magnitude:F4}) | dt={Time.deltaTime:F3} | " +
-                      $"antes={before} depois={agent.transform.position} nextPos={agent.nextPosition} " +
-                      $"hasPath={agent.hasPath} vel={agent.velocity}");
-
-            await Awaitable.NextFrameAsync();
-        }
-
-        isDisplacing = false;
-        Debug.Log("Displace Completed");
-    }
-
-    private UnitController GetFrontUnit(Collider2D[] collider2DArray, string targetTag)
-    {
-        UnitController frontUnit = null;
+        GameObject frontTarget = null;
         float lowestY = float.MaxValue;
 
         foreach (Collider2D collider2D in collider2DArray)
         {
-            UnitController unitController = collider2D.GetComponent<UnitController>();
+            GameObject target = collider2D.gameObject;
 
-            if (unitController != null && collider2D.gameObject.CompareTag(targetTag))
+            if (target.CompareTag("Scenery") || target.CompareTag("Untagged")) continue;
+
+            if (target.CompareTag("Resource") && selectedUnitList.Any(u => u.Type == UnitType.WORKER))
             {
-                if (unitController.transform.position.y < lowestY)
+                if (target.GetComponent<ResourceController>() != null)
                 {
-                    lowestY = unitController.transform.position.y;
-                    frontUnit = unitController;
+                    if (target.transform.position.y < lowestY)
+                    {
+                        lowestY = target.transform.position.y;
+                        frontTarget = target;
+                    }
                 }
             }
+            else
+            {
+                if (target.GetComponent<UnitController>() != null && target.CompareTag(targetTag))
+                {
+                    if (target.transform.position.y < lowestY)
+                    {
+                        lowestY = target.transform.position.y;
+                        frontTarget = target;
+                    }
+                }
+            }
+
+            // UnitController unitController = collider2D.GetComponent<UnitController>();
+
+            // if (unitController != null && collider2D.gameObject.CompareTag(targetTag))
+            // {
+            //     if (unitController.transform.position.y < lowestY)
+            //     {
+            //         lowestY = unitController.transform.position.y;
+            //         frontTarget = unitController;
+            //     }
+            // }
         }
-        return frontUnit;
+        return frontTarget;
     }
 
     private List<Vector2> GetPositionListRectangle(Vector2 targetPosition, int unitCount, int unitPerRow)
